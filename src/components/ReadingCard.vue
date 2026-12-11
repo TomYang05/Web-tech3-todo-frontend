@@ -44,7 +44,10 @@ function parse(text: string): Block[] {
       if (list.length) blocks.push({ kind: 'ul', items: list })
       list = []
     }
-    for (const line of chunk.split('\n').map((l) => l.trim()).filter(Boolean)) {
+    for (const line of chunk
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)) {
       if (line.startsWith('- ')) {
         flushParagraph()
         list.push(inline(line.slice(2)))
@@ -96,7 +99,9 @@ onMounted(() => nextButton.value?.focus())
     </div>
 
     <footer class="actions">
-      <button v-if="index > 0" type="button" class="btn btn-ghost" @click="emit('back')">Zurück</button>
+      <button v-if="index > 0" type="button" class="btn btn-ghost" @click="emit('back')">
+        Zurück
+      </button>
       <button ref="nextButton" type="button" class="btn next" @click="emit('next')">
         {{ index + 1 < total ? 'Weiter' : 'Zu den Fragen' }}
       </button>

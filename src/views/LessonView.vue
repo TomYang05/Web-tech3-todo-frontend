@@ -11,7 +11,14 @@ import {
   type LessonDetail,
   type LessonSummary,
 } from '@/api'
-import { PASS_ACCURACY, lessonState, nextLesson, previousLesson, recordResult } from '@/progress'
+import {
+  PASS_ACCURACY,
+  ensureProgressLoaded,
+  lessonState,
+  nextLesson,
+  previousLesson,
+  recordResult,
+} from '@/progress'
 
 const props = defineProps<{ id: number }>()
 
@@ -93,7 +100,9 @@ const locked = computed(
 )
 const previous = computed(() => lesson.value && previousLesson(lesson.value, allLessons.value))
 const next = computed(() => lesson.value && nextLesson(lesson.value, allLessons.value))
-const milestoneDone = computed(() => !next.value || next.value.milestone !== lesson.value?.milestone)
+const milestoneDone = computed(
+  () => !next.value || next.value.milestone !== lesson.value?.milestone,
+)
 
 function restart() {
   phase.value = 'intro'
@@ -151,7 +160,11 @@ async function load(id: number) {
   error.value = null
   restart()
   try {
-    const [detail, summaries] = await Promise.all([fetchLesson(id), fetchLessons()])
+    const [detail, summaries] = await Promise.all([
+      fetchLesson(id),
+      fetchLessons(),
+      ensureProgressLoaded(),
+    ])
     allLessons.value = summaries
     lesson.value = detail
   } catch {
@@ -195,7 +208,11 @@ onMounted(() => load(props.id))
       </p>
       <div class="summary-actions">
         <RouterLink to="/" class="btn btn-ghost">Zur Übersicht</RouterLink>
-        <RouterLink v-if="previous" :to="{ name: 'lesson', params: { id: previous.id } }" class="btn">
+        <RouterLink
+          v-if="previous"
+          :to="{ name: 'lesson', params: { id: previous.id } }"
+          class="btn"
+        >
           Zu „{{ previous.title }}“
         </RouterLink>
       </div>
@@ -214,10 +231,14 @@ onMounted(() => load(props.id))
             <span class="shard" aria-hidden="true">
               <span class="shard-fill" :style="{ width: `${step.fill * 100}%` }"></span>
             </span>
-            <span class="step-label">{{ step.label }} <span class="step-detail">{{ step.detail }}</span></span>
+            <span class="step-label"
+              >{{ step.label }} <span class="step-detail">{{ step.detail }}</span></span
+            >
           </li>
         </ol>
-        <span :key="earnedXp" class="xp"><span class="xp-gem" aria-hidden="true"></span>{{ earnedXp }}</span>
+        <span :key="earnedXp" class="xp"
+          ><span class="xp-gem" aria-hidden="true"></span>{{ earnedXp }}</span
+        >
       </div>
 
       <Transition name="task" mode="out-in">
@@ -230,7 +251,8 @@ onMounted(() => load(props.id))
           <h1 class="intro-title">{{ lesson.title }}</h1>
           <p class="intro-goal"><span class="kicker">Ziel</span> {{ lesson.goal }}</p>
           <p v-if="!lesson.milestoneImplemented" class="intro-planned">
-            Dieser Meilenstein ist im Projekt noch geplant. Du lernst hier schon, wie er gebaut wird.
+            Dieser Meilenstein ist im Projekt noch geplant. Du lernst hier schon, wie er gebaut
+            wird.
           </p>
 
           <ul class="intro-phases">

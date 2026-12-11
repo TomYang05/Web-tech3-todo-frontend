@@ -51,7 +51,14 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Wiederkehrende Kristall-Formen */
-  --shape-card: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  --shape-card: polygon(
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut))
+  );
   --shape-slant: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
   --shape-hex: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
 }

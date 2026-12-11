@@ -25,10 +25,14 @@ const milestones: Milestone[] = [
   },
 ]
 
+function json(body: unknown) {
+  return Promise.resolve({ ok: true, json: () => Promise.resolve(body) } as Response)
+}
+
 function stubBackend() {
-  const fetchMock = vi
-    .fn<typeof fetch>()
-    .mockResolvedValue({ ok: true, json: () => Promise.resolve(milestones) } as Response)
+  const fetchMock = vi.fn<typeof fetch>((input) =>
+    String(input).endsWith('/api/progress') ? json([]) : json(milestones),
+  )
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
@@ -46,8 +50,9 @@ function rowStates(wrapper: Awaited<ReturnType<typeof mountView>>) {
   }))
 }
 
-beforeEach(() => {
-  resetProgress()
+beforeEach(async () => {
+  stubBackend()
+  await resetProgress()
 })
 
 afterEach(() => {
@@ -100,7 +105,10 @@ describe('HomeView', () => {
   })
 
   it('shows an error when the backend is unreachable', async () => {
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')),
+    )
 
     const wrapper = await mountView()
 

@@ -1,3 +1,5 @@
+import { learnerId } from '@/learner'
+
 export type TaskType = 'MULTIPLE_CHOICE' | 'INPUT'
 
 export interface LessonSummary {
@@ -81,4 +83,38 @@ export function checkAnswer(taskId: number, answer: string): Promise<CheckResult
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ answer }),
   })
+}
+
+// Fortschritt (M4): Das Backend ordnet ihn über die Lerner-ID im Header zu
+
+export interface ProgressEntry {
+  lessonId: number
+  xp: number
+  accuracy: number
+}
+
+function learnerHeaders(): Record<string, string> {
+  return { 'X-Learner-Id': learnerId() }
+}
+
+export function fetchProgress(): Promise<ProgressEntry[]> {
+  return request('/api/progress', { headers: learnerHeaders() })
+}
+
+export function saveProgress(entry: ProgressEntry): Promise<ProgressEntry> {
+  return request('/api/progress', {
+    method: 'POST',
+    headers: { ...learnerHeaders(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(entry),
+  })
+}
+
+export async function deleteProgress(): Promise<void> {
+  const response = await fetch(`${baseUrl}/api/progress`, {
+    method: 'DELETE',
+    headers: learnerHeaders(),
+  })
+  if (!response.ok) {
+    throw new Error(`Backend antwortet mit ${response.status}`)
+  }
 }

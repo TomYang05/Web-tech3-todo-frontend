@@ -75,7 +75,12 @@ describe('TaskCard', () => {
     const wrapper = mount(TaskCard, {
       props: {
         task: mcTask,
-        result: { correct: false, solution: 'int', explanation: 'int speichert ganze Zahlen.', xp: 0 },
+        result: {
+          correct: false,
+          solution: 'int',
+          explanation: 'int speichert ganze Zahlen.',
+          xp: 0,
+        },
       },
     })
     expect(wrapper.text()).toContain('Leider falsch')

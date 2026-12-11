@@ -146,9 +146,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
       <span class="hint">
         <kbd>Enter</kbd> {{ task.type === 'MULTIPLE_CHOICE' ? '· Optionen mit 1–4' : 'zum Prüfen' }}
       </span>
-      <button type="button" class="btn" :disabled="!answer || busy" @click="submit">
-        Prüfen
-      </button>
+      <button type="button" class="btn" :disabled="!answer || busy" @click="submit">Prüfen</button>
     </div>
   </article>
 </template>

@@ -17,14 +17,38 @@ const lesson: LessonDetail = {
     { title: 'HTTP', text: 'Request und Response.', code: null },
   ],
   tasks: [
-    { id: 10101, type: 'MULTIPLE_CHOICE', question: 'Wo läuft das Frontend?', options: ['Im Browser', 'Im Server'], xp: 10 },
+    {
+      id: 10101,
+      type: 'MULTIPLE_CHOICE',
+      question: 'Wo läuft das Frontend?',
+      options: ['Im Browser', 'Im Server'],
+      xp: 10,
+    },
     { id: 10102, type: 'INPUT', question: 'Welche Methode liest Daten?', options: [], xp: 15 },
   ],
 }
 
 const summaries: LessonSummary[] = [
-  { id: 101, milestone: 1, position: 1, title: lesson.title, goal: '', readingCount: 2, taskCount: 2, totalXp: 25 },
-  { id: 102, milestone: 1, position: 2, title: 'Java', goal: '', readingCount: 1, taskCount: 1, totalXp: 10 },
+  {
+    id: 101,
+    milestone: 1,
+    position: 1,
+    title: lesson.title,
+    goal: '',
+    readingCount: 2,
+    taskCount: 2,
+    totalXp: 25,
+  },
+  {
+    id: 102,
+    milestone: 1,
+    position: 2,
+    title: 'Java',
+    goal: '',
+    readingCount: 1,
+    taskCount: 1,
+    totalXp: 10,
+  },
 ]
 
 function json(body: unknown) {
@@ -32,11 +56,15 @@ function json(body: unknown) {
 }
 
 function stubBackend() {
-  const fetchMock = vi.fn<typeof fetch>((input) => {
+  const fetchMock = vi.fn<typeof fetch>((input, init) => {
     const url = String(input)
+    if (url.endsWith('/api/progress')) {
+      return init?.method === 'POST' ? json(JSON.parse(String(init.body))) : json([])
+    }
     if (url.endsWith('/api/lessons/101')) return json(lesson)
     if (url.endsWith('/api/lessons')) return json(summaries)
-    if (url.includes('/check')) return json({ correct: true, solution: 'x', explanation: '', xp: 10 })
+    if (url.includes('/check'))
+      return json({ correct: true, solution: 'x', explanation: '', xp: 10 })
     return Promise.reject(new Error(`unerwartet: ${url}`))
   })
   vi.stubGlobal('fetch', fetchMock)
@@ -45,8 +73,11 @@ function stubBackend() {
 
 enableAutoUnmount(afterEach)
 
-beforeEach(() => {
-  resetProgress()
+let fetchMock: ReturnType<typeof stubBackend>
+
+beforeEach(async () => {
+  fetchMock = stubBackend()
+  await resetProgress()
 })
 
 afterEach(() => {
@@ -66,7 +97,6 @@ function activeStep(wrapper: ReturnType<typeof mount>) {
 
 describe('LessonView', () => {
   it('runs through Lektion → Lesen → Lernen → Anwenden and unlocks the next lesson', async () => {
-    stubBackend()
     const wrapper = mount(LessonView, {
       props: { id: 101 },
       global: { stubs: { RouterLink: RouterLinkStub } },
@@ -97,5 +127,13 @@ describe('LessonView', () => {
 
     expect(wrapper.text()).toContain('Freigeschaltet: Java')
     expect(lessonState(summaries[1]!, summaries)).toBe('current')
+
+    // Das Ergebnis geht mit der Lerner-ID ans Backend
+    const save = fetchMock.mock.calls.find(
+      ([url, init]) => String(url).endsWith('/api/progress') && init?.method === 'POST',
+    )
+    expect(save).toBeDefined()
+    expect(JSON.parse(String(save![1]!.body))).toEqual({ lessonId: 101, xp: 20, accuracy: 100 })
+    expect((save![1]!.headers as Record<string, string>)['X-Learner-Id']).toMatch(/^[0-9a-f-]{36}$/)
   })
 })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RouterLink, RouterView } from 'vue-router'
 import LogoMark from '@/components/LogoMark.vue'
-import { level, totalXp } from '@/progress'
+import { level, syncError, totalXp } from '@/progress'
 </script>
 
 <template>
@@ -23,6 +23,8 @@ import { level, totalXp } from '@/progress'
       </div>
     </div>
   </header>
+
+  <p v-if="syncError" class="sync-banner" role="alert">{{ syncError }}</p>
 
   <main class="page">
     <RouterView v-slot="{ Component, route }">
@@ -127,6 +129,15 @@ import { level, totalXp } from '@/progress'
   40% {
     transform: scale(1.12);
   }
+}
+
+.sync-banner {
+  max-width: 760px;
+  margin: 0.75rem auto 0;
+  padding: 0.6rem 1rem;
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+  font-size: 0.9rem;
 }
 
 .visually-hidden {

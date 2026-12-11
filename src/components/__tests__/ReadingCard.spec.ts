@@ -15,13 +15,21 @@ describe('ReadingCard', () => {
     expect(wrapper.get('.reading-title').text()).toBe('Variablen')
     expect(wrapper.get('.reading-body p').text()).toBe('Mit let legst du eine Variable an.')
     expect(wrapper.findAll('.reading-body li')).toHaveLength(2)
-    expect(wrapper.findAll('.reading-body code').map((c) => c.text())).toEqual(['let', 'const', 'let'])
+    expect(wrapper.findAll('.reading-body code').map((c) => c.text())).toEqual([
+      'let',
+      'const',
+      'let',
+    ])
     expect(wrapper.get('.code-block').text()).toBe('let punkte = 0')
   })
 
   it('never renders text as HTML', () => {
     const wrapper = mount(ReadingCard, {
-      props: { reading: { title: 'x', text: '<img src=x onerror=alert(1)>', code: null }, index: 0, total: 1 },
+      props: {
+        reading: { title: 'x', text: '<img src=x onerror=alert(1)>', code: null },
+        index: 0,
+        total: 1,
+      },
     })
     expect(wrapper.find('img').exists()).toBe(false)
     expect(wrapper.text()).toContain('<img')

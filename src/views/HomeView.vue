@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { fetchMilestones, type Milestone } from '@/api'
 import {
   XP_PER_LEVEL,
+  ensureProgressLoaded,
   lessonState,
   level,
   levelProgress,
@@ -39,7 +40,9 @@ const path = computed(() =>
   }),
 )
 
-const completedCount = computed(() => path.value.reduce((sum, milestone) => sum + milestone.done, 0))
+const completedCount = computed(() =>
+  path.value.reduce((sum, milestone) => sum + milestone.done, 0),
+)
 
 // Level-Leiste aus 10 Splittern
 const levelSegments = computed(() => {
@@ -48,15 +51,17 @@ const levelSegments = computed(() => {
 })
 const xpToNextLevel = computed(() => XP_PER_LEVEL - (totalXp.value % XP_PER_LEVEL))
 
-function confirmReset() {
+async function confirmReset() {
   if (window.confirm('Gesamten Lernfortschritt zurücksetzen?')) {
-    resetProgress()
+    await resetProgress()
   }
 }
 
 onMounted(async () => {
   try {
-    milestones.value = await fetchMilestones()
+    // Fortschritt und Lernpfad gleichzeitig laden, damit keine falschen Sperren aufblitzen
+    const [loaded] = await Promise.all([fetchMilestones(), ensureProgressLoaded()])
+    milestones.value = loaded
   } catch {
     error.value = 'Lernpfad konnte nicht geladen werden. Läuft das Backend?'
   } finally {
@@ -75,7 +80,11 @@ onMounted(async () => {
       Von den ersten Zeilen Java bis zur fertigen App: Jeder Meilenstein bringt dir genau das bei,
       was du für diesen Teil von Project RekSai brauchst.
     </p>
-    <div class="level-bar" role="img" :aria-label="`Noch ${xpToNextLevel} XP bis Level ${level + 1}`">
+    <div
+      class="level-bar"
+      role="img"
+      :aria-label="`Noch ${xpToNextLevel} XP bis Level ${level + 1}`"
+    >
       <span v-for="(filled, i) in levelSegments" :key="i" :class="{ filled }"></span>
     </div>
     <p class="level-caption">Noch {{ xpToNextLevel }} XP bis Level {{ level + 1 }}</p>
@@ -112,7 +121,12 @@ onMounted(async () => {
     </header>
 
     <ol class="path">
-      <li v-for="lesson in milestone.lessons" :key="lesson.id" class="node-row" :class="lesson.state">
+      <li
+        v-for="lesson in milestone.lessons"
+        :key="lesson.id"
+        class="node-row"
+        :class="lesson.state"
+      >
         <RouterLink
           v-if="lesson.state !== 'locked'"
           :to="{ name: 'lesson', params: { id: lesson.id } }"
@@ -121,7 +135,9 @@ onMounted(async () => {
         >
           <span class="hex">
             <span class="hex-inner">
-              <template v-if="lesson.state === 'completed'">{{ lesson.perfect ? '★' : '✓' }}</template>
+              <template v-if="lesson.state === 'completed'">{{
+                lesson.perfect ? '★' : '✓'
+              }}</template>
               <template v-else>{{ milestone.number }}.{{ lesson.position }}</template>
             </span>
           </span>
@@ -157,7 +173,9 @@ onMounted(async () => {
   </section>
 
   <p v-if="completedCount > 0" class="reset">
-    <button type="button" class="reset-button" @click="confirmReset">Fortschritt zurücksetzen</button>
+    <button type="button" class="reset-button" @click="confirmReset">
+      Fortschritt zurücksetzen
+    </button>
   </p>
 </template>
 
@@ -168,7 +186,14 @@ onMounted(async () => {
   gap: 0.6rem;
   margin-bottom: 2.25rem;
   padding: 1.5rem 1.4rem 1.3rem;
-  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 28px 100%, 0 calc(100% - 28px));
+  clip-path: polygon(
+    0 0,
+    calc(100% - 28px) 0,
+    100% 28px,
+    100% 100%,
+    28px 100%,
+    0 calc(100% - 28px)
+  );
   background: #272f7a;
   color: #e6e8ff;
 }

@@ -46,7 +46,7 @@ Dieses Repository ist das **Frontend** (Vue 3). Das Backend liegt in
 - **Zwei Aufgabentypen:** Multiple Choice und freie Eingabe von Code. Antworten prüft das Backend,
   Leerzeichen spielen dabei keine Rolle.
 - **XP, Level und Fortschritt:** XP pro richtiger Antwort, Bestwert pro Lektion, Level alle 100 XP,
-  beides im Header.
+  beides im Header. Der Fortschritt liegt in der Datenbank des Backends.
 - **Tastatursteuerung:** `1`–`4` wählt eine Option, `Enter` prüft und geht weiter.
 - **Hell und dunkel, Handy und Desktop:** passt sich Systemfarbschema und Bildschirmbreite an.
 
@@ -57,11 +57,11 @@ Dieses Repository ist das **Frontend** (Vue 3). Das Backend liegt in
 | **M1** | Backend mit Spring Boot: Java-Grundlagen, Records, Listen, REST-Controller, HTTP und JSON | 8 | umgesetzt |
 | **M2** | Frontend mit Vue: HTML, CSS, JavaScript, Vite, Komponenten, Reaktivität, `v-for` | 8 | umgesetzt |
 | **M3** | Frontend trifft Backend: async/await, `fetch`, `onMounted`, CORS, Umgebungsvariablen, POST | 6 | umgesetzt |
-| **M4** | Datenbank und Persistenz: SQL, PostgreSQL, JPA-Entities, Repositories, Beziehungen | 7 | geplant |
+| **M4** | Datenbank und Persistenz: SQL, PostgreSQL, JPA-Entities, Repositories, Beziehungen | 7 | umgesetzt |
 | **M5** | Login und Level-System: Passwort-Hashing, Spring Security, JWT, Login-Formular, XP auf dem Server | 7 | geplant |
 
-Insgesamt 86 Lesetexte und 155 Aufgaben. Meilensteine mit „geplant“ kann man in der App schon
-lernen. Im Code dieses Projekts werden sie als Nächstes gebaut.
+Insgesamt 87 Lesetexte und 155 Aufgaben. M5 ist „geplant“: Man kann ihn in der App schon lernen,
+im Code dieses Projekts wird er als Nächstes gebaut.
 
 ## So läuft eine Lektion ab
 
@@ -86,28 +86,35 @@ Mit mindestens **50 %** richtigen Antworten ist die Lektion bestanden und die n�
 flowchart LR
     subgraph Browser["Browser · localhost:5173"]
         Vue["Vue 3 App"]
-        LS[("localStorage<br/>Fortschritt")]
+        ID[("localStorage<br/>Lerner-ID")]
     end
     subgraph Server["Spring Boot · localhost:8080"]
-        API["LessonController<br/>/api/..."]
-        Cat["LessonCatalog<br/>M1–M5 Inhalte"]
+        API["LessonController<br/>/api/milestones, /api/lessons"]
+        Prog["ProgressController<br/>/api/progress"]
+        Cat["LessonCatalog"]
     end
-    Vue -- "GET /api/milestones<br/>GET /api/lessons/{id}" --> API
-    Vue -- "POST /api/tasks/{id}/check" --> API
-    API --> Cat
-    Vue <--> LS
+    DB[("PostgreSQL<br/>Lektionen und Fortschritt")]
+    Vue -- "GET Lernpfad<br/>POST /api/tasks/{id}/check" --> API
+    Vue -- "GET/POST/DELETE<br/>Header X-Learner-Id" --> Prog
+    API --> Cat --> DB
+    Prog --> DB
+    Vue <--> ID
 ```
 
 - Das **Backend** liefert Meilensteine, Lektionen und Aufgaben als JSON und prüft Antworten.
   Musterlösungen verlassen den Server nur nach dem Antworten.
-- Das **Frontend** zeigt den Lernpfad, führt durch die Lektionen und merkt sich den Fortschritt.
-  Bis Datenbank und Login (M4/M5) gebaut sind, liegt er im `localStorage` des Browsers.
+- Lektionen und Fortschritt liegen in **PostgreSQL** auf Render (M4), lokal in einer H2-Datei. Die
+  Lektionen spielt das Backend beim Start aus seiner Java-DSL ein.
+- Das **Frontend** zeigt den Lernpfad und führt durch die Lektionen. Im Browser liegt nur noch eine
+  zufällige **Lerner-ID**, mit der das Backend den Fortschritt zuordnet. Mit dem Login (M5) tritt
+  der angemeldete Nutzer an ihre Stelle.
 
 ## Schnellstart
 
 Voraussetzungen: **Node.js** 22.18+ oder 24.12+, **JDK 25**.
 
-**1. Backend starten** (im Repository `Web-Technologien-3`):
+**1. Backend starten** (im Repository `Web-Technologien-3`). Lokal nutzt es eine H2-Datei als
+Datenbank, online auf Render PostgreSQL:
 
 ```sh
 ./gradlew bootRun
@@ -138,7 +145,8 @@ Die Backend-URL steht in `.env.development` (`VITE_BACKEND_BASE_URL`, Standard
 ```
 src/
 ├── api.ts                 Typen und fetch-Funktionen für das Backend
-├── progress.ts            Fortschritt, Freischalt-Logik, XP (localStorage)
+├── progress.ts            Fortschritt, Freischalt-Logik, XP und Level (über die API)
+├── learner.ts             Zufällige Lerner-ID pro Browser (bis zum Login in M5)
 ├── main.ts                Einstieg: Fonts, CSS, Router, mount('#app')
 ├── App.vue                Header mit Logo und XP, Seitenübergänge
 ├── router/index.ts        Routen: / und /lessons/:id
@@ -161,19 +169,24 @@ public/favicon.svg         Logo und Favicon
 
 `api.ts` kapselt alle Aufrufe ans Backend. Die Startseite lädt `GET /api/milestones`, eine Lektion
 lädt `GET /api/lessons/{id}` und `GET /api/lessons` (für Sperre und „nächste Lektion“). Antworten
-schickt `checkAnswer` per `POST /api/tasks/{id}/check`.
+schickt `checkAnswer` per `POST /api/tasks/{id}/check`. Der Fortschritt läuft über
+`fetchProgress`, `saveProgress` und `deleteProgress` mit dem Header `X-Learner-Id`.
 
 ### Freischalten und Fortschritt
 
 `progress.ts` ist die einzige Stelle, die den Fortschritt kennt:
 
-- `recordResult(id, xp, accuracy)` speichert das beste Ergebnis, ab 50 % gilt die Lektion als bestanden.
+- `ensureProgressLoaded()` lädt den Fortschritt einmal vom Backend. Start- und Lektionsseite warten
+  darauf, damit keine falschen Sperren aufblitzen.
+- `recordResult(id, xp, accuracy)` speichert das beste Ergebnis, ab 50 % gilt die Lektion als
+  bestanden. Die Oberfläche reagiert sofort, gespeichert wird im Hintergrund per `POST /api/progress`.
 - `lessonState(lesson, lessons)` liefert `completed`, `current` oder `locked`. Die Reihenfolge ergibt
   sich aus Meilenstein und Position.
 - `totalXp` summiert die besten XP aller Lektionen.
 
-Der Fortschritt liegt im `localStorage` unter `project-reksai-progress`. Für M4 wird nur diese Datei
-auf API-Aufrufe umgestellt, die Komponenten bleiben gleich.
+Kann der Fortschritt nicht geladen oder gespeichert werden, erscheint unter dem Header ein Hinweis.
+Fortschritt aus der Zeit vor M4 (im `localStorage` unter `project-reksai-progress`) wird beim ersten
+Start einmal ins Backend übernommen.
 
 ### Eine Lektion
 
@@ -198,7 +211,7 @@ npm run lint
 
 | Testdatei | Prüft |
 | --- | --- |
-| `src/__tests__/progress.spec.ts` | Freischalten über Meilensteine, 50-%-Grenze, Bestwerte, localStorage |
+| `src/__tests__/progress.spec.ts` | Laden und Speichern über die API, Lerner-ID, Freischalten über Meilensteine, 50-%-Grenze, Bestwerte, Übernahme aus dem localStorage, Backend nicht erreichbar |
 | `src/components/__tests__/TaskCard.spec.ts` | Optionen, Tastatur, Eingabe, Lösung bei falscher Antwort |
 | `src/components/__tests__/ReadingCard.spec.ts` | Absätze, Listen, Inline-Code, kein HTML |
 | `src/views/__tests__/HomeView.spec.ts` | Lernpfad, Sperren, „Geplant“-Kennzeichen, Fehlerfall |
