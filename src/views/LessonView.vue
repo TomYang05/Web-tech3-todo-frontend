@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import LoadingState from '@/components/LoadingState.vue'
 import ReadingCard from '@/components/ReadingCard.vue'
 import TaskCard from '@/components/TaskCard.vue'
 import {
@@ -188,10 +189,7 @@ onMounted(() => load(props.id))
 <template>
   <div>
     <p v-if="error" class="state-message error">{{ error }}</p>
-    <div v-else-if="!lesson" class="state-message">
-      <span class="spinner" aria-hidden="true"></span>
-      <p>Lade Lektion …</p>
-    </div>
+    <LoadingState v-else-if="!lesson" label="Lade Lektion …" />
 
     <section v-else-if="locked" class="summary">
       <div class="gem locked-gem" aria-hidden="true">

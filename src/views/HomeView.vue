@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import LoadingState from '@/components/LoadingState.vue'
 import { fetchMilestones, type Milestone } from '@/api'
 import {
   XP_PER_LEVEL,
@@ -90,10 +91,7 @@ onMounted(async () => {
     <p class="level-caption">Noch {{ xpToNextLevel }} XP bis Level {{ level + 1 }}</p>
   </section>
 
-  <div v-if="loading" class="state-message">
-    <span class="spinner" aria-hidden="true"></span>
-    <p>Lade Lernpfad …</p>
-  </div>
+  <LoadingState v-if="loading" label="Lade Lernpfad …" />
   <p v-else-if="error" class="state-message error">{{ error }}</p>
 
   <section
